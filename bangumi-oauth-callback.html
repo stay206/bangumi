@@ -19,12 +19,12 @@
     } else if (code) {
       document.getElementById('code').textContent = code;
 
-      // 尝试把 code 发回原来的窗口（油猴脚本所在页面）
+      // 尝试把 code 发回原来的窗口
       if (window.opener) {
         window.opener.postMessage({
           type: 'bangumi-oauth-code',
           code: code
-        }, '*');   // 生产环境建议改成具体域名白名单
+        }, '*');   
         setTimeout(() => window.close(), 800);
       }
     } else {
