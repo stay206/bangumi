@@ -3,33 +3,66 @@
 <head>
   <meta charset="utf-8">
   <title>Bangumi OAuth Callback</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 480px; margin: 60px auto; padding: 0 16px; }
+    pre { background: #f5f5f5; padding: 10px; border-radius: 6px; word-break: break-all; white-space: pre-wrap; }
+  </style>
 </head>
 <body>
-  <h3>授权成功，正在返回脚本…</h3>
-  <p id="msg">如果长时间没有自动返回，请复制下面的 code 手动粘贴到脚本里。</p>
-  <pre id="code"></pre>
+  <h3 id="title">授权处理中…</h3>
+  <p id="msg">正在把授权结果回传给脚本…</p>
+  <pre id="code" hidden></pre>
 
   <script>
-    const params = new URLSearchParams(location.search);
-    const code = params.get('code');
-    const error = params.get('error');
+    (function () {
+      var params = new URLSearchParams(location.search);
+      var code = params.get('code');
+      var error = params.get('error');
+      var state = params.get('state') || '';
+      var title = document.getElementById('title');
+      var msg = document.getElementById('msg');
+      var pre = document.getElementById('code');
+      var sent = false;
 
-    if (error) {
-      document.getElementById('msg').textContent = '授权失败：' + error;
-    } else if (code) {
-      document.getElementById('code').textContent = code;
-
-      // 尝试把 code 发回原来的窗口
+      // 回传给发起授权的窗口（油猴脚本页）：
+      // { type: 'bangumi-oauth-code', code, error, state } —— 成功/失败都回传，
+      // state 原样带回供发起页核验是哪一次授权
       if (window.opener) {
-        window.opener.postMessage({
-          type: 'bangumi-oauth-code',
-          code: code
-        }, '*');   
-        setTimeout(() => window.close(), 800);
+        try {
+          window.opener.postMessage({
+            type: 'bangumi-oauth-code',
+            code: code || '',
+            error: error || '',
+            state: state
+          }, '*');
+          sent = true;
+        } catch (e) { /* 跨域受限时走下面的手动兜底 */ }
       }
-    } else {
-      document.getElementById('msg').textContent = '未获取到授权码';
-    }
+
+      if (sent) {
+        if (error) {
+          title.textContent = '授权失败';
+          msg.textContent = '错误：' + error + '，窗口即将关闭…';
+        } else if (code) {
+          title.textContent = '授权成功';
+          msg.textContent = '正在返回脚本，窗口即将关闭…';
+        } else {
+          title.textContent = '未获取到授权码';
+          msg.textContent = '授权响应里没有 code 参数，窗口即将关闭…';
+        }
+      } else {
+        // 无 opener（直接打开本页 / 浏览器剥离了关系）：退化为手动复制授权码
+        title.textContent = error ? '授权失败' : '请手动复制授权码';
+        msg.textContent = error
+          ? ('错误：' + error)
+          : '无法自动回传（可能不是从弹窗打开的），请复制下面的授权码到脚本中：';
+        pre.hidden = false;
+        pre.textContent = code || '(无)';
+      }
+
+      // 成功/失败回传后都自动关窗；手动复制场景多留几秒
+      setTimeout(function () { try { window.close(); } catch (e) {} }, sent ? 800 : 30000);
+    })();
   </script>
 </body>
 </html>
